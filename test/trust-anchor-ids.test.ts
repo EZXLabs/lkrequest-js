@@ -54,6 +54,7 @@ describe("Trust anchor IDs in the ClientHello", () => {
     ["chrome_156", { preset: "chrome_156" }],
     ["chrome_157", { preset: "chrome_157" }],
     ["chrome_158", { preset: "chrome_158" }],
+    ["chrome_159", { preset: "chrome_159" }],
   ])("keep %s's sorted order on every handshake", async (name, options) => {
     const listed = profileIds(name);
     expect([listed.length, listed]).toEqual([28, sortedSet(listed)]);

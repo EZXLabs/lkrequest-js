@@ -1,6 +1,6 @@
 {
   "name": "lkrequest-js",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Node.js HTTP client with byte-level TLS, HTTP/2 and HTTP/3 fingerprint control, powered by Rust",
   "license": "Apache-2.0",
   "author": "EZXLabs",

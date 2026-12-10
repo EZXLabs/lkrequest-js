@@ -35,7 +35,7 @@ pub(crate) fn names<T>(table: &Presets<T>) -> Vec<&'static str> {
 }
 
 /// A list of JavaScript numbers as `u16` values, rejecting anything out of range.
-fn u16_list(values: &[u32], name: &str) -> napi::Result<Vec<u16>> {
+pub(crate) fn u16_list(values: &[u32], name: &str) -> napi::Result<Vec<u16>> {
     values
         .iter()
         .map(|&value| {

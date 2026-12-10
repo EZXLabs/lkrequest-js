@@ -338,6 +338,27 @@ export declare class NativeTcpFingerprint {
   toJa4T(): string | null
 }
 
+/**
+ * A captured ClientHello prepared to be sent again as it is, but for fresh key shares, on new
+ * TCP connections to the host it was captured for.
+ */
+export declare class NativeTlsMirror {
+  /**
+   * Checks a capture against what strict mirroring supports and builds the profile that
+   * sends it.
+   */
+  static fromClientHello(data: Uint8Array, options: NativeTlsMirrorOptions): NativeTlsMirror
+  /** The profile that sends the capture, a fresh copy on every access. */
+  get profile(): NativeTlsProfile
+  /** What preparing the mirror established. */
+  get report(): NativeTlsMirrorReport
+  /**
+   * Checks bytes a client sent against the capture; throws unless they differ from it only
+   * where the report allows.
+   */
+  verifyOutbound(data: Uint8Array): NativeTlsMirrorVerification
+}
+
 /** A TLS fingerprint profile. */
 export declare class NativeTlsProfile {
   /** A preset by name (`chrome_155`, `chrome_155_quic`, `firefox_156`, ...). */
@@ -352,9 +373,12 @@ export declare class NativeTlsProfile {
   static presetNames(): Array<string>
   /** A hand-built profile. */
   static create(options: NativeTlsProfileOptions): NativeTlsProfile
-  /** A profile from its JSON form. */
+  /**
+   * A profile from its JSON form. JSON holding a strict ClientHello mirror template is
+   * refused, as upstream's C API refuses it: a template belongs to one capture and host.
+   */
   static fromJson(json: string): NativeTlsProfile
-  /** A profile rebuilt from captured ClientHello bytes (with or without the record header). */
+  /** A profile rebuilt from one captured ClientHello, bare or in its complete TLS records. */
   static fromClientHello(data: Uint8Array, name?: string | undefined | null): NativeTlsProfile
   /** The profile as JSON, in upstream's format. */
   toJson(): string
@@ -400,6 +424,13 @@ export declare class NativeWebSocket {
  */
 export declare function drainPending(timeoutMs?: number | undefined | null): Promise<boolean>
 
+/**
+ * Takes one captured ClientHello apart, bare or in its complete TLS records: an editable
+ * profile (as `fromClientHello` builds it, but with the trust anchor IDs as a list), the fields
+ * it was built from and what one capture cannot establish.
+ */
+export declare function extractTlsProfile(data: Uint8Array, name?: string | undefined | null): NativeTlsProfileExtraction
+
 /** Returns the optional features compiled into this build. */
 export declare function features(): Features
 
@@ -428,6 +459,18 @@ export declare function logFacadeWarning(message: string): void
 
 /** Reads upstream's transport counters. */
 export declare function metricsSnapshot(): NativeMetricsSnapshot
+
+/** A byte range of the handshake that a mirrored ClientHello may change. */
+export interface NativeAllowedTlsChange {
+  /** The field, such as `key_share.entries[1].key_exchange`. */
+  field: string
+  /** Offset in the handshake message, its four-byte header included. */
+  offset: number
+  /** Length in bytes. */
+  length: number
+  /** Why it may change. */
+  reason: string
+}
 
 /** Caps on one request; an unset field inherits the scope above. */
 export interface NativeAttemptLimits {
@@ -978,6 +1021,28 @@ export interface NativePadding {
   targetLength?: number
 }
 
+/** A ClientHello's fields as captured, GREASE values and extension order included. */
+export interface NativeParsedClientHello {
+  /** `legacy_version` of the ClientHello, `0x0303` for TLS 1.2 and 1.3. */
+  protocolVersion: number
+  /** Length of the legacy session ID. */
+  sessionIdLength: number
+  /** Cipher suite code points. */
+  cipherSuites: Array<number>
+  /** Compression methods. */
+  compressionMethods: Array<number>
+  /** Extensions, in wire order. */
+  extensions: Array<NativeParsedExtension>
+}
+
+/** One extension of a captured ClientHello. */
+export interface NativeParsedExtension {
+  /** The extension's code point. */
+  extensionType: number
+  /** The payload as sent. */
+  data: Buffer
+}
+
 /** One `FormData` entry; exactly one of `text` and `data` is set. */
 export interface NativePart {
   /** Field name. */
@@ -1099,6 +1164,14 @@ export interface NativeProbeOutcome {
   latency?: number
   /** Why the tunnel could not be opened. */
   error?: NativeError
+}
+
+/** A field of an extracted profile that one capture cannot establish, and why. */
+export interface NativeProfileExtractionNote {
+  /** The profile field, such as `trust_anchor_ids.shuffle` or `extensions.0xfe0d`. */
+  field: string
+  /** Why it needs review. */
+  reason: string
 }
 
 /**
@@ -1387,6 +1460,52 @@ export interface NativeTcpFingerprintOptions {
   tcpOptions?: Array<number>
   /** TCP keep-alive. */
   keepalive?: NativeKeepalive
+}
+
+/** Options of `TlsMirror.fromClientHello()`. */
+export interface NativeTlsMirrorOptions {
+  /** The host the client will connect to, which must be the capture's SNI. */
+  hostname: string
+  /** Profile name (default `mirror`). */
+  name?: string
+  /** `client_hello` (default) or `initial_records`. */
+  scope?: "client_hello" | "initial_records"
+  /** The TLS stack whose handshake rules apply (default `generic`). */
+  clientHelloStyle?: "generic" | "chromium_boringssl" | "firefox_nss" | "safari_cfnetwork" | "java_jsse"
+  /** Other evidence shows that the capture's ECH extension is GREASE. */
+  confirmedEchGrease?: boolean
+  /** Extension types lkrequest does not know that are the same on every connection. */
+  confirmedStaticExtensions?: Array<number>
+}
+
+/** What preparing a mirror established. */
+export interface NativeTlsMirrorReport {
+  /** The scope asked for. */
+  requestedScope: "client_hello" | "initial_records"
+  /** Whether the capture came as TLS records rather than a bare handshake. */
+  sourceHasRecords: boolean
+  /** The byte ranges a handshake may change: the key shares' public keys. */
+  allowedChanges: Array<NativeAllowedTlsChange>
+}
+
+/** What a check of outbound bytes against the capture found. */
+export interface NativeTlsMirrorVerification {
+  /** The mirror's report. */
+  report: NativeTlsMirrorReport
+  /** The scope the bytes were checked at. */
+  verifiedScope: "client_hello" | "initial_records"
+  /** Handshake offsets whose bytes differ from the capture, all inside the allowed changes. */
+  changedOffsets: Array<number>
+}
+
+/** One captured ClientHello taken apart. */
+export interface NativeTlsProfileExtraction {
+  /** The editable profile. */
+  profile: NativeTlsProfile
+  /** The fields it was built from. */
+  observed: NativeParsedClientHello
+  /** What one capture cannot establish. */
+  requiresReview: Array<NativeProfileExtractionNote>
 }
 
 /** A hand-built TLS profile, with lkrequest-py's defaults for what is left out. */

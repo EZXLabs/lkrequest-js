@@ -2,10 +2,11 @@ import type { AddressInfo } from "node:net";
 import { createServer, type TLSSocket } from "node:tls";
 import { server as testServer } from "./clients.js";
 
-// Just enough HTTP/2 (RFC 9113) over TLS to see the frames a client sends: the stream id and
-// priority of each HEADERS frame and every RST_STREAM. Requests get an empty `200`, or only
-// its headers, or nothing, which leaves a stream open for the client to abandon. The header
-// blocks are not decoded; the answer is chosen by the order requests arrive in.
+// Just enough HTTP/2 (RFC 9113) over TLS to see the frames a client sends: the stream id,
+// priority and header block of each HEADERS frame and every RST_STREAM. Requests get an empty
+// `200`, or only its headers, or nothing, which leaves a stream open for the client to abandon.
+// The header blocks are not decoded (`hpackFields` only tells how each field is represented);
+// the answer is chosen by the order requests arrive in.
 
 const PREFACE = Buffer.from("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n", "latin1");
 
@@ -43,6 +44,8 @@ export interface SeenHeaders {
   readonly streamId: number;
   /** Set when the frame had the PRIORITY flag. */
   readonly priority?: SeenPriority;
+  /** The frame's header block fragment (HPACK), without padding and priority fields. */
+  readonly block: Buffer;
 }
 
 /** An RST_STREAM frame the client sent. */
@@ -177,6 +180,7 @@ function handleFrame(socket: TLSSocket, frame: Frame, seen: Seen): void {
         connection: seen.connection,
         streamId: frame.streamId,
         ...((frame.flags & PRIORITY) !== 0 && { priority: headersPriority(frame) }),
+        block: headerBlock(frame),
       });
       if (frame.flags & END_HEADERS) answer(socket, frame.streamId, seen);
       break;
@@ -202,6 +206,77 @@ function headersPriority(frame: Frame): SeenPriority {
     exclusive: (dependency & 0x8000_0000) !== 0,
     weight: frame.payload.readUInt8(offset + 4),
   };
+}
+
+/** The header block fragment of a HEADERS frame. */
+function headerBlock(frame: Frame): Buffer {
+  const padded = (frame.flags & PADDED) !== 0;
+  const padding = padded ? frame.payload.readUInt8(0) : 0;
+  const start = (padded ? 1 : 0) + ((frame.flags & PRIORITY) !== 0 ? 5 : 0);
+  return Buffer.from(frame.payload.subarray(start, frame.payload.length - padding));
+}
+
+/** How HPACK (RFC 7541 §6) represents a header field, or a dynamic table size update. */
+export type HpackRepresentation =
+  | "indexed"
+  | "incremental_indexing"
+  | "without_indexing"
+  | "never_indexed"
+  | "size_update";
+
+/** One representation of a header block: its kind and the (name) index it starts with. */
+export interface HpackField {
+  readonly representation: HpackRepresentation;
+  /**
+   * The table index of the field (`indexed`), of its name (literals; 0 for a new name), or the
+   * new table size (`size_update`).
+   */
+  readonly index: number;
+}
+
+/** The representations a header block is made of, in order, without decoding any string. */
+export function hpackFields(block: Buffer): HpackField[] {
+  const fields: HpackField[] = [];
+  let offset = 0;
+  /** Reads an integer with a `bits`-bit prefix (RFC 7541 §5.1). */
+  const integer = (bits: number): number => {
+    const max = (1 << bits) - 1;
+    let value = block.readUInt8(offset++) & max;
+    if (value < max) return value;
+    for (let shift = 0; ; shift += 7) {
+      const byte = block.readUInt8(offset++);
+      value += (byte & 0x7f) * 2 ** shift;
+      if ((byte & 0x80) === 0) return value;
+    }
+  };
+  /** Skips a string literal (RFC 7541 §5.2). */
+  const skipString = (): void => {
+    // Read the length first: it moves `offset` past the length's own bytes.
+    const length = integer(7);
+    offset += length;
+  };
+  while (offset < block.length) {
+    const first = block.readUInt8(offset);
+    if (first & 0x80) {
+      fields.push({ representation: "indexed", index: integer(7) });
+      continue;
+    }
+    if ((first & 0xe0) === 0x20) {
+      fields.push({ representation: "size_update", index: integer(5) });
+      continue;
+    }
+    const [representation, bits]: [HpackRepresentation, number] =
+      (first & 0xc0) === 0x40
+        ? ["incremental_indexing", 6]
+        : (first & 0xf0) === 0x10
+          ? ["never_indexed", 4]
+          : ["without_indexing", 4];
+    const index = integer(bits);
+    if (index === 0) skipString();
+    skipString();
+    fields.push({ representation, index });
+  }
+  return fields;
 }
 
 /** Answers the request on `streamId` as the options say. */

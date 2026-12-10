@@ -125,6 +125,50 @@ export interface TlsProfileOptions {
   readonly shuffleExtensions?: boolean;
 }
 
+/** One extension of a captured ClientHello. */
+export interface ParsedExtension {
+  /** The extension's code point; see {@link ExtensionType}. */
+  readonly extensionType: number;
+  /** The payload as sent. */
+  readonly data: Uint8Array;
+}
+
+/** A ClientHello's fields as captured, GREASE values and extension order included. */
+export interface ParsedClientHello {
+  /** `legacy_version` of the ClientHello, `0x0303` for TLS 1.2 and 1.3. */
+  readonly protocolVersion: number;
+  /** Length of the legacy session ID. */
+  readonly sessionIdLength: number;
+  /** Cipher suite code points. */
+  readonly cipherSuites: readonly number[];
+  /** Compression methods. */
+  readonly compressionMethods: readonly number[];
+  /** Extensions, in wire order. */
+  readonly extensions: readonly ParsedExtension[];
+}
+
+/** A field of an extracted profile that one capture cannot establish, and why. */
+export interface ProfileExtractionNote {
+  /** The profile field, such as `"trust_anchor_ids.shuffle"` or `"extensions.0xfe0d"`. */
+  readonly field: string;
+  /** Why it needs review. */
+  readonly reason: string;
+}
+
+/** One captured ClientHello taken apart by {@link TlsProfile.extract}. */
+export interface TlsProfileExtraction {
+  /**
+   * The editable profile. It sends the captured extensions in their captured order on every
+   * connection, with the generic ClientHello style and the default session resumption, since
+   * one capture establishes none of these; `requiresReview` lists them.
+   */
+  readonly profile: TlsProfile;
+  /** The ClientHello's fields as captured. */
+  readonly observed: ParsedClientHello;
+  /** What one capture cannot establish; read it before reusing the profile. */
+  readonly requiresReview: readonly ProfileExtractionNote[];
+}
+
 /**
  * A TLS fingerprint: the ClientHello a client sends. Build one from a preset, by hand, from
  * JSON (upstream's format, shared with lkrequest-py) or from a captured ClientHello, and pass
@@ -145,8 +189,8 @@ export class TlsProfile {
   }
 
   /**
-   * A preset by name: `chrome_131` and `chrome_144` to `chrome_158`, the QUIC ClientHellos
-   * `chrome_146_quic` and `chrome_150_quic` to `chrome_158_quic`, `firefox_133`, `firefox_147`,
+   * A preset by name: `chrome_131` and `chrome_144` to `chrome_159`, the QUIC ClientHellos
+   * `chrome_146_quic` and `chrome_150_quic` to `chrome_159_quic`, `firefox_133`, `firefox_147`,
    * `firefox_156`, `safari_18`, `safari_26`.
    */
   static preset(name: string): TlsProfile {
@@ -164,17 +208,46 @@ export class TlsProfile {
     return new TlsProfile(callNative(() => native.NativeTlsProfile.create(nativeOptions)));
   }
 
-  /** A profile from its JSON form, as a string or a parsed object. */
+  /**
+   * A profile from its JSON form, as a string or a parsed object. JSON holding a strict
+   * ClientHello mirror template, as `toJSON()` writes a `TlsMirror`'s profile, throws: a
+   * template belongs to one capture and host, so prepare it with `TlsMirror.fromClientHello()`.
+   */
   static fromJSON(json: string | object): TlsProfile {
     const text = typeof json === "string" ? json : JSON.stringify(json);
     return new TlsProfile(callNative(() => native.NativeTlsProfile.fromJson(text)));
   }
 
-  /** A profile rebuilt from captured ClientHello bytes, with or without the record header. */
+  /**
+   * A profile rebuilt from one captured ClientHello: the bare handshake message, or the
+   * complete TLS records it was sent in, one or several. A truncated ClientHello, or bytes after
+   * it, throw, so cut its records out of a TCP stream first.
+   */
   static fromClientHello(data: Uint8Array, options: { readonly name?: string } = {}): TlsProfile {
     return new TlsProfile(
       callNative(() => native.NativeTlsProfile.fromClientHello(data, options.name)),
     );
+  }
+
+  /**
+   * Takes one captured ClientHello apart, given as {@link TlsProfile.fromClientHello} takes it:
+   * an editable profile, the fields it was built from and what one capture cannot establish.
+   * The profile is the one `fromClientHello()` builds, except that the trust anchor IDs
+   * extension holds its IDs as a list, in their captured order, as a preset's does, where
+   * `fromClientHello()` keeps the extension's bytes. Read `requiresReview` before reusing the
+   * profile: one ClientHello does not show whether its extensions are shuffled per connection,
+   * how its padding varies or whether its ECH is GREASE.
+   *
+   * @example
+   * ```ts
+   * const { profile, requiresReview } = TlsProfile.extract(captured, { name: "my-browser" });
+   * for (const note of requiresReview) console.log(`${note.field}: ${note.reason}`);
+   * const client = new Client({ tlsProfile: profile });
+   * ```
+   */
+  static extract(data: Uint8Array, options: { readonly name?: string } = {}): TlsProfileExtraction {
+    const extraction = callNative(() => native.extractTlsProfile(data, options.name));
+    return { ...extraction, profile: new TlsProfile(extraction.profile) };
   }
 
   /** @internal The native profile. */
@@ -312,7 +385,7 @@ export class H2Profile {
     this.#native = nativeProfile;
   }
 
-  /** A preset by name: `chrome_131` and `chrome_144` to `chrome_158`, `firefox_*`, `safari_*`. */
+  /** A preset by name: `chrome_131` and `chrome_144` to `chrome_159`, `firefox_*`, `safari_*`. */
   static preset(name: string): H2Profile {
     return new H2Profile(callNative(() => native.NativeH2Profile.preset(name)));
   }
@@ -489,7 +562,7 @@ export class QuicProfile {
     this.#native = nativeProfile;
   }
 
-  /** A preset by name: `chrome`, `chrome_146`, `chrome_150` to `chrome_158`. */
+  /** A preset by name: `chrome`, `chrome_146`, `chrome_150` to `chrome_159`. */
   static preset(name: string): QuicProfile {
     return new QuicProfile(callNative(() => native.NativeQuicProfile.preset(name)));
   }

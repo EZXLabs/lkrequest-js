@@ -13,6 +13,7 @@
 mod attempts;
 mod bridge;
 mod build_info;
+mod capture;
 mod client;
 mod cookie;
 mod dns;

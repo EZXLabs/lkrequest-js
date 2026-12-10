@@ -32,7 +32,7 @@ lkrequest 让你决定请求在网络上的样子。它可以复现真实浏览�
 
 ## 主要特性
 
-- **浏览器预设** — Chrome 131、144–158，Firefox 133/147/156，Safari 18/26。每个预设同时设置 TLS 握手、HTTP/2 设置和 TCP 指纹，Chrome 预设还带有 HTTP/3 与 QUIC。
+- **浏览器预设** — Chrome 131、144–159，Firefox 133/147/156，Safari 18/26。每个预设同时设置 TLS 握手、HTTP/2 设置和 TCP 指纹，Chrome 预设还带有 HTTP/3 与 QUIC。
 - **可编程的指纹** — 手工构建、从 JSON 或抓包数据构建 TLS、HTTP/2、TCP 指纹，检查各层是否搭配得当，并让 TLS 扩展顺序在每个连接上随机变化。
 - **HTTP/1.1、HTTP/2 和 HTTP/3** — 按会话或按请求选择版本，也可以交给协议策略决定何时让 TCP 与 QUIC 竞速、何时回退。
 - **代理** — HTTP CONNECT、SOCKS5、SOCKS5h、多跳代理链和 MASQUE（实验性），配套代理池、健康检查，以及每个连接现算的凭据。

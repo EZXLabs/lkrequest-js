@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { AbortError, H2Profile, TimeoutError } from "../src/index.js";
 import { testClient } from "./support/clients.js";
-import { type H2WireServer, startH2WireServer } from "./support/h2-wire.js";
+import { type H2WireServer, hpackFields, startH2WireServer } from "./support/h2-wire.js";
 import { waitFor } from "./support/helpers.js";
 
 // HTTP/2 as it goes on the wire, recorded by a server of the test's own (see h2-wire.ts).
@@ -131,5 +131,31 @@ describe("closing a session", () => {
     await session.get(`${wire.url}/`);
     session.close();
     await waitFor(() => wire.closedConnections() === 1, 3_000);
+  });
+});
+
+describe("HPACK", () => {
+  it("keeps Chrome's pseudo-headers other than :authority out of the dynamic table", async () => {
+    wire = await startH2WireServer();
+    const session = testClient({ preset: "chrome_155" }).session();
+    await session.get(`${wire.url}/hpack-probe?x=1`);
+    await session.get(`${wire.url}/hpack-probe?x=1`);
+    // Chrome's pseudo-header order: :method GET, :authority, :scheme https, :path.
+    const [first, second] = wire.headers.map((seen) => hpackFields(seen.block).slice(0, 4));
+    // A :path the static table lacks goes as a literal without indexing, :authority into the
+    // dynamic table, as Chrome sends them.
+    expect(first).toEqual([
+      { representation: "indexed", index: 2 },
+      { representation: "incremental_indexing", index: 1 },
+      { representation: "indexed", index: 7 },
+      { representation: "without_indexing", index: 4 },
+    ]);
+    // So the next request finds :authority in the dynamic table, and :path still not.
+    expect(second?.map((field) => field.representation)).toEqual([
+      "indexed",
+      "indexed",
+      "indexed",
+      "without_indexing",
+    ]);
   });
 });

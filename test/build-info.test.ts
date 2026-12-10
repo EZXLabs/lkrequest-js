@@ -33,7 +33,7 @@ describe("listPresets", () => {
   it("lists each preset exactly once, including the newest of every family", () => {
     const names = presets.map((preset) => preset.name);
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toEqual(expect.arrayContaining(["chrome_158", "firefox_156", "safari_26"]));
+    expect(names).toEqual(expect.arrayContaining(["chrome_159", "firefox_156", "safari_26"]));
   });
 
   it("labels each preset with the browser family in its name", () => {

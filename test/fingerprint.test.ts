@@ -16,7 +16,7 @@ import { expectInvalidConfig } from "./support/helpers.js";
 describe("TlsProfile", () => {
   it("loads every preset, QUIC ClientHellos included", () => {
     const names = TlsProfile.presetNames();
-    expect(names).toEqual(expect.arrayContaining(["chrome_158", "chrome_158_quic", "safari_26"]));
+    expect(names).toEqual(expect.arrayContaining(["chrome_159", "chrome_159_quic", "safari_26"]));
     for (const name of names) {
       expect(TlsProfile.preset(name).cipherSuites.length).toBeGreaterThan(0);
     }
@@ -95,7 +95,7 @@ describe("H2Profile", () => {
     const profile = H2Profile.preset("chrome_155");
     expect(profile.toJSON()).toHaveProperty("settings");
     expect(profile.priorityConfig).toMatchObject({ streamDepPolicy: expect.any(String) });
-    expect(H2Profile.presetNames()).toEqual(expect.arrayContaining(["chrome_158", "firefox_156"]));
+    expect(H2Profile.presetNames()).toEqual(expect.arrayContaining(["chrome_159", "firefox_156"]));
     expectInvalidConfig(() => H2Profile.preset("opera_1"));
   });
 

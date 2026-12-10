@@ -38,6 +38,8 @@ const PRESETS: &Presets<TlsProfile> = &[
     ("chrome_157_quic", presets::chrome_157_quic),
     ("chrome_158", presets::chrome_158),
     ("chrome_158_quic", presets::chrome_158_quic),
+    ("chrome_159", presets::chrome_159),
+    ("chrome_159_quic", presets::chrome_159_quic),
     ("firefox_133", presets::firefox_133),
     ("firefox_147", presets::firefox_147),
     ("firefox_156", presets::firefox_156),
@@ -176,15 +178,22 @@ impl NativeTlsProfile {
         })
     }
 
-    /// A profile from its JSON form.
+    /// A profile from its JSON form. JSON holding a strict ClientHello mirror template is
+    /// refused, as upstream's C API refuses it: a template belongs to one capture and host.
     #[napi(factory)]
     pub fn from_json(json: String) -> napi::Result<Self> {
         let inner = loader::from_json_str(&json)
             .map_err(|err| invalid_arg(format!("invalid TLS profile JSON: {err}")))?;
+        if inner.client_hello_mirror.is_some() {
+            return Err(invalid_arg(
+                "a TLS profile JSON cannot hold a strict ClientHello mirror template; prepare one \
+                 with TlsMirror.fromClientHello()",
+            ));
+        }
         Ok(Self { inner })
     }
 
-    /// A profile rebuilt from captured ClientHello bytes (with or without the record header).
+    /// A profile rebuilt from one captured ClientHello, bare or in its complete TLS records.
     #[napi(factory, catch_unwind)]
     pub fn from_client_hello(
         #[napi(ts_arg_type = "Uint8Array")] data: JsBytes,
@@ -318,6 +327,7 @@ fn build(options: NativeTlsProfileOptions) -> napi::Result<TlsProfile> {
         tls_client_hello_style: Default::default(),
         ech: None,
         ech_outer_extensions: None,
+        client_hello_mirror: None,
     })
 }
 

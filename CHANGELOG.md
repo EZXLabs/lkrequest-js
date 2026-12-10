@@ -2,6 +2,79 @@
 
 All notable changes to this project are documented in this file.
 
+## lkrequest-js 0.1.1
+
+Built on lkrequest 0.3.1, it adds the Chrome 159 fingerprint and two ways of working from a captured
+ClientHello: `TlsProfile.extract()`, an editable profile with notes on what one capture cannot
+establish, and `TlsMirror`, which sends the capture again byte for byte, its key shares aside. From
+lkrequest as well, the Chrome presets encode HTTP/2 pseudo-headers as Chrome does, and the Rust
+dependencies RustSec has advisories against are upgraded.
+
+One change is visible from JavaScript and worth reading before upgrading:
+`TlsProfile.fromClientHello()` takes exactly one whole ClientHello and throws for a truncated one or
+for bytes after it, which it used to turn into a profile without a word.
+
+### 🚀 Features
+
+- **Chrome 159** — `preset: "chrome_159"` presents Chrome 159, HTTP/3 and QUIC included, as the
+  `chrome_159` and `chrome_159_quic` TLS profiles and the `chrome_159` HTTP/2 and QUIC profiles;
+  `listPresets()` now lists 22 presets. Captured from Chrome 159.0.8154.59 on Windows, it matches
+  Chrome 158 apart from the names. A client without a preset still presents Chrome 155.
+- **Editable Profiles From A Captured ClientHello** — `TlsProfile.extract(data, { name })` takes one
+  captured ClientHello apart: `profile`, an editable `TlsProfile`; `observed`, the ClientHello's
+  fields as sent, GREASE values and extension order included; and `requiresReview`, the fields that
+  rest on a guess, since one capture does not show whether a browser shuffles its extensions, how
+  its padding varies or whether its ECH is GREASE. The profile is the one `fromClientHello()`
+  builds, except that the trust anchor IDs extension holds the IDs as a list, in their captured
+  order, where `fromClientHello()` keeps its bytes.
+- **Strict Mirroring Of A Captured ClientHello** — `TlsMirror.fromClientHello(data, { hostname,
+  scope, clientHelloStyle, confirmedEchGrease, confirmedStaticExtensions })` prepares a captured
+  ClientHello to be sent again as it was. Its `profile`, given as `tlsProfile`, makes every
+  handshake send the captured bytes, ClientRandom, session ID, GREASE values, padding and extension
+  order included, except the public keys of the key shares, which are generated afresh; a server can
+  link the connections by them. `scope: "initial_records"` keeps the TLS record headers and
+  fragmentation as well. `report` lists the byte ranges a handshake replaces, and
+  `verifyOutbound(data)` checks the bytes seen on a connection against the capture. A capture strict
+  mirroring cannot send throws `ERR_LK_INVALID_CONFIG`: one offering a pre-shared key or early data,
+  one with delegated credentials, as the Firefox presets send, one whose ECH is not confirmed to be
+  GREASE, or one whose server name is not `hostname`. A client given the profile refuses
+  `tls.trustAnchorIds`, and fails with a `TlsError` a request that would change the ClientHello: one
+  to another host, over an `http1_only` session, or with `randomize` or `sessionResumption`. It
+  covers TCP only: as `quicFingerprint` it fails every HTTP/3 connection. `TlsProfile.fromJSON()`
+  and `PresetBundle.fromJSON()` refuse a profile holding a mirror template.
+
+### 🔧 Changes
+
+- **`fromClientHello()` Takes One Whole ClientHello** — lkrequest's ClientHello parser became
+  strict. `TlsProfile.fromClientHello()` takes exactly one ClientHello, as the bare handshake
+  message or in complete TLS records, and throws `ERR_LK_INVALID_CONFIG` for anything else. A
+  truncated ClientHello, such as the first TCP segment of one too large for a packet (Chrome's is
+  about 2,000 bytes), used to give a profile of what was there, and one split across TLS records a
+  profile that read the second record's header as ClientHello bytes; the first now throws, and the
+  second reads correctly. Bytes after the ClientHello, which were ignored, throw too, so pass its
+  records alone rather than a whole TCP payload.
+
+### 🐛 Bug Fixes
+
+- **Chrome's HPACK Indexing For Pseudo-Headers** — The Chrome presets now encode a request's
+  pseudo-headers as Chrome does: one whose name and value are in the HPACK tables goes as its index,
+  `:authority` otherwise goes into the dynamic table, and any other pseudo-header the tables lack,
+  such as a `:path` other than `/` or `/index.html`, goes as a literal kept out of the dynamic
+  table, where it was added to it and shifted the indices of what came after. The Akamai
+  fingerprint, which does not look at HPACK, is unchanged.
+
+### 🔒 Security
+
+- **Dependencies Without Known Advisories** — The addons now build with cookie 0.18.3 (0.1.0:
+  0.18.2), url 2.5.9 (2.5.8), serde_json 1.0.157 (1.0.151) and hpke 0.15.2 (0.13.0), which brings
+  curve25519-dalek 5.1.0 (4.1.3) and the current RustCrypto AEAD crates with it. When this was
+  written, `cargo audit` found no advisory against the `Cargo.lock` the addons build from, and six
+  against 0.1.0's: RUSTSEC-2026-0594 (cookie), RUSTSEC-2026-0592 (url), RUSTSEC-2026-0649,
+  RUSTSEC-2026-0650 and RUSTSEC-2026-0659 (serde_json) and RUSTSEC-2026-0620 (curve25519-dalek).
+  serde 1.0.230 and pin-project-lite 0.2.19 also replace releases yanked since 0.1.0 shipped them:
+  pin-project-lite withdrew every release before 0.2.19 for a soundness bug in its `pin_project!`
+  macro, and the build compiles under 0.2.19 unchanged.
+
 ## lkrequest-js 0.1.0
 
 The first release of lkrequest-js, the Node.js binding of lkrequest 0.3.0, a Rust HTTP client.

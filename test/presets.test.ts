@@ -100,6 +100,7 @@ describe("browser presets", () => {
     ["156", "155"],
     ["157", "156"],
     ["158", "157"],
+    ["159", "158"],
   ])("builds Chrome %s as Chrome %s under a new name", (newer, older) => {
     expect([tls(`chrome_${newer}`).name, tls(`chrome_${newer}_quic`).name]).toEqual([
       `Chrome ${newer}`,
@@ -156,6 +157,7 @@ describe("browser presets", () => {
       "chrome_156",
       "chrome_157",
       "chrome_158",
+      "chrome_159",
     ].filter((name) => (tls(name).grease as Record<string, boolean>).signature_algorithms);
     expect(greased).toEqual([
       "chrome_152",
@@ -165,6 +167,7 @@ describe("browser presets", () => {
       "chrome_156",
       "chrome_157",
       "chrome_158",
+      "chrome_159",
     ]);
   });
 
@@ -174,10 +177,10 @@ describe("browser presets", () => {
     for (const version of [152, 153, 154]) {
       expect([version, trustAnchors(`chrome_${version}`)?.shuffle]).toEqual([version, true]);
     }
-    for (const version of [153, 154, 155, 156, 157, 158]) {
+    for (const version of [153, 154, 155, 156, 157, 158, 159]) {
       expect([version, trustAnchors(`chrome_${version}`)?.ids.length]).toEqual([version, 28]);
     }
-    for (const version of [155, 156, 157, 158]) {
+    for (const version of [155, 156, 157, 158, 159]) {
       const anchors = trustAnchors(`chrome_${version}`);
       expect([version, anchors?.shuffle]).toEqual([version, false]);
       expect(anchors?.ids).toEqual([...(anchors?.ids ?? [])].sort());

@@ -45,6 +45,7 @@ describe("HTTP/3", () => {
     "chrome_156",
     "chrome_157",
     "chrome_158",
+    "chrome_159",
   ])(
     "keeps the connection across responses that use the QPACK dynamic table (%s)",
     async (quicProfile) => {

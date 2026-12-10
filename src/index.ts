@@ -52,8 +52,11 @@ export {
   type H3Setting,
   type HeadersPriority,
   type PaddingStrategy,
+  type ParsedClientHello,
+  type ParsedExtension,
   type PriorityConfig,
   type PriorityFrame,
+  type ProfileExtractionNote,
   type PseudoHeader,
   parseH3ControlStream,
   QuicProfile,
@@ -61,6 +64,7 @@ export {
   type TcpFingerprintOptions,
   type TcpKeepalive,
   TlsProfile,
+  type TlsProfileExtraction,
   type TlsProfileOptions,
   type TlsVersion,
   validateFingerprintConsistency,
@@ -102,6 +106,15 @@ export {
   type SessionPoolStats,
 } from "./session-pool.js";
 export { StreamingResponse } from "./streaming-response.js";
+export {
+  type AllowedTlsChange,
+  type TlsClientHelloStyle,
+  TlsMirror,
+  type TlsMirrorOptions,
+  type TlsMirrorReport,
+  type TlsMirrorScope,
+  type TlsMirrorVerification,
+} from "./tls-mirror.js";
 export { trustAnchorIdentity } from "./trust-anchor.js";
 export type {
   AcquisitionPolicy,

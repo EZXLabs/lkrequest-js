@@ -43,7 +43,7 @@ const PRESETS: &[PresetEntry] = preset_table! {
     "chrome" (TcpFingerprint::chrome): [
         chrome_131, chrome_144, chrome_145, chrome_146, chrome_147, chrome_148,
         chrome_149, chrome_150, chrome_151, chrome_152, chrome_153, chrome_154,
-        chrome_155, chrome_156, chrome_157, chrome_158,
+        chrome_155, chrome_156, chrome_157, chrome_158, chrome_159,
     ],
     "firefox" (TcpFingerprint::firefox): [firefox_133, firefox_147, firefox_156],
     "safari" (TcpFingerprint::safari): [safari_18, safari_26],

@@ -31,6 +31,7 @@ mod enabled {
         ("chrome_156", lkh3::chrome_156_quic),
         ("chrome_157", lkh3::chrome_157_quic),
         ("chrome_158", lkh3::chrome_158_quic),
+        ("chrome_159", lkh3::chrome_159_quic),
     ];
 
     /// A QUIC / HTTP/3 fingerprint profile.

@@ -32,6 +32,7 @@ const PRESETS: &Presets<H2Profile> = &[
     ("chrome_156", h2::chrome_156_h2),
     ("chrome_157", h2::chrome_157_h2),
     ("chrome_158", h2::chrome_158_h2),
+    ("chrome_159", h2::chrome_159_h2),
     ("firefox_133", h2::firefox_133_h2),
     ("firefox_147", h2::firefox_147_h2),
     ("firefox_156", h2::firefox_156_h2),

@@ -35,7 +35,7 @@ WebSocket and typed errors.
 
 ## Highlights
 
-- **Browser presets** — Chrome 131 and 144–158, Firefox 133/147/156, and Safari 18/26. Each sets the
+- **Browser presets** — Chrome 131 and 144–159, Firefox 133/147/156, and Safari 18/26. Each sets the
   TLS handshake, the HTTP/2 settings and the TCP fingerprint together, and the Chrome presets add
   HTTP/3 and QUIC.
 - **Programmable fingerprints** — Build TLS, HTTP/2 and TCP fingerprints by hand, from JSON or from
